@@ -8,6 +8,7 @@ class AppColors {
   static const Color textLight = Color(0xFF64748B);
   static const Color greenLight = Color(0xFFE8F5E9);
   static const Color greenBorder = Color(0xFF81C784);
+  static const Color green = Color(0xFF81C784);
   static const Color textGreen = Color(0xFF2E7D32);
 }
 

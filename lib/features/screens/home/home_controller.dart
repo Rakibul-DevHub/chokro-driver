@@ -2,107 +2,108 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../../theme.dart';
 
+class RideRequest {
+  final String id;
+  final String riderName;
+  final double rating;
+  final String type;
+  final String pickup;
+  final String dropoff;
+  final int fare;
+  final String distance;
+  final int seats;
+
+  RideRequest({
+    required this.id,
+    required this.riderName,
+    required this.rating,
+    required this.type,
+    required this.pickup,
+    required this.dropoff,
+    required this.fare,
+    required this.distance,
+    this.seats = 1,
+  });
+}
+
 class HomeController extends GetxController {
-  // ==========================================
-  // REACTIVE STATE
-  // ==========================================
-  final selectedService = 0.obs;
-  final selectedVehicle = 0.obs;
-  final onlyFemale = false.obs;
-  final availableSeats = 1.obs;
-  final farePerSeat = 45.obs;
-  final poolType = 0.obs; // 0 = Single Day, 1 = Full Month
   final isOnline = false.obs;
+  final selectedVehicle = 0.obs;
   final selectedTimePill = 0.obs;
+  final farePerSeat = 150.obs;
+  final activeRide = Rxn<RideRequest>();
 
-  // Location
-  final startLocation = "Mirpur 10 Circle, Dhaka".obs;
-  final destination = "Gulshan 1 DCC Market".obs;
+  final incomingRequests = <RideRequest>[
+    RideRequest(
+      id: 'REQ-101',
+      riderName: 'Tanvir Ahmed',
+      rating: 4.8,
+      type: 'Carpooling',
+      pickup: 'Mirpur 10 Roundabout',
+      dropoff: 'Gulshan 1 Circle',
+      fare: 150,
+      distance: '8.2 km',
+      seats: 2,
+    ),
+    RideRequest(
+      id: 'REQ-102',
+      riderName: 'Sadia Islam',
+      rating: 4.9,
+      type: 'Ride-Share',
+      pickup: 'Uttara Sector 7',
+      dropoff: 'Banani 11',
+      fare: 320,
+      distance: '11.5 km',
+      seats: 1,
+    ),
+    RideRequest(
+      id: 'REQ-103',
+      riderName: 'Rafiqul Hasan',
+      rating: 4.7,
+      type: 'Intercity',
+      pickup: 'Gabtoli Bus Terminal, Dhaka',
+      dropoff: 'Zindabazar, Sylhet',
+      fare: 2800,
+      distance: '240 km',
+      seats: 3,
+    ),
+  ].obs;
 
-  // Date/Time
-  final selectedDate = "01-Dec-2026".obs;
-  final selectedTime = "08:15 AM".obs;
-
-  // Sample vehicle labels (Bangla)
-  final vehicleLabels = ["বাইক", "সিএনজি", "কার"];
-
-  // ==========================================
-  // DERIVED COLORS
-  // ==========================================
   Color get headerColor =>
-      isOnline.value ? AppColors.greenBorder : AppColors.primaryBlue;
-
-  // ==========================================
-  // ACTIONS
-  // ==========================================
-  void selectService(int index) => selectedService.value = index;
-  void selectVehicle(int index) => selectedVehicle.value = index;
-  void selectPoolType(int index) => poolType.value = index;
-  void toggleOnlyFemale(bool value) => onlyFemale.value = value;
-  void incrementSeats() => availableSeats.value++;
-  void decrementSeats() {
-    if (availableSeats.value > 1) availableSeats.value--;
-  }
-
-  void selectTimePill(int index) => selectedTimePill.value = index;
+      isOnline.value ? AppColors.green : Colors.blueGrey.shade800;
 
   void toggleOnline() {
     isOnline.value = !isOnline.value;
+  }
+
+  void selectVehicle(int index) {
+    selectedVehicle.value = index;
+  }
+
+  void selectTimePill(int index) {
+    selectedTimePill.value = index;
+  }
+
+  void acceptRequest(RideRequest req) {
+    activeRide.value = req;
+    incomingRequests.removeWhere((item) => item.id == req.id);
     Get.snackbar(
-      isOnline.value ? "Online" : "Offline",
-      isOnline.value
-          ? "You are now visible to riders."
-          : "You are offline.",
-      snackPosition: SnackPosition.BOTTOM,
-      backgroundColor: isOnline.value ? Colors.green : Colors.grey,
+      "Ride Accepted",
+      "Accepted ${req.riderName}'s ${req.type} request.",
+      backgroundColor: Colors.green,
       colorText: Colors.white,
-      duration: const Duration(seconds: 2),
+      snackPosition: SnackPosition.BOTTOM,
     );
   }
 
-  void updateStartLocation(String value) => startLocation.value = value;
-  void updateDestination(String value) => destination.value = value;
-  void updateDate(String value) => selectedDate.value = value;
-  void updateTime(String value) => selectedTime.value = value;
-
-  // ==========================================
-  // SUBMIT
-  // ==========================================
-  void postRoute() {
-    if (startLocation.value.isEmpty || destination.value.isEmpty) {
-      Get.snackbar(
-        "Missing Info",
-        "Please enter start location and destination.",
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: Colors.red,
-        colorText: Colors.white,
-      );
-      return;
-    }
-
-    final payload = {
-      "service":
-      ["Carpooling", "Ride Share", "Intercity"][selectedService.value],
-      "vehicle": vehicleLabels[selectedVehicle.value],
-      "poolType": poolType.value == 0 ? "Single Day" : "Full Month",
-      "start": startLocation.value,
-      "destination": destination.value,
-      "date": selectedDate.value,
-      "time": selectedTime.value,
-      "seats": availableSeats.value,
-      "fare": farePerSeat.value,
-      "onlyFemale": onlyFemale.value,
-    };
-
-    debugPrint("POST ROUTE => $payload");
-
+  void cancelRequest(RideRequest req) {
+    incomingRequests.removeWhere((item) => item.id == req.id);
     Get.snackbar(
-      "Route Posted ✅",
-      "Your route has been published successfully.",
-      snackPosition: SnackPosition.BOTTOM,
-      backgroundColor: Colors.green,
+      "Request Cancelled",
+      "Cancelled ${req.riderName}'s ${req.type} request.",
+      backgroundColor: Colors.redAccent,
       colorText: Colors.white,
-      duration: const Duration(seconds: 3),
+      snackPosition: SnackPosition.BOTTOM,
     );
   }
 }
