@@ -8,6 +8,7 @@ import '../../../theme.dart';
 class RideRequest {
   final String id;
   final String userId;
+  final String? driverId;
   final String rideType; // 'carpooling' | 'ride_share' | 'intercity'
   final String? poolType; // 'single_day' | 'full_month' | null
   final String? vehicleType; // 'bike' | 'cng' | 'car' | null
@@ -26,6 +27,7 @@ class RideRequest {
   RideRequest({
     required this.id,
     required this.userId,
+    this.driverId,
     required this.rideType,
     this.poolType,
     this.vehicleType,
@@ -50,6 +52,7 @@ class RideRequest {
     return RideRequest(
       id: json['id'].toString(),
       userId: (json['user_id'] ?? '').toString(),
+      driverId: json['driver_id']?.toString(),
       rideType: (json['ride_type'] ?? 'ride_share').toString(),
       poolType: json['pool_type']?.toString(),
       vehicleType: json['vehicle_type']?.toString(),
@@ -114,12 +117,14 @@ class RideRequest {
 
   RideRequest copyWith({
     String? status,
+    String? driverId,
     String? riderName,
     String? riderPhone,
   }) {
     return RideRequest(
       id: id,
       userId: userId,
+      driverId: driverId ?? this.driverId,
       rideType: rideType,
       poolType: poolType,
       vehicleType: vehicleType,
@@ -375,15 +380,30 @@ class HomeController extends GetxController {
     }
   }
 
-  /// Marks a searching ride request as `accepted` on Supabase.
+  /// Marks a searching ride request as `accepted` by the current driver.
   Future<void> acceptRequest(RideRequest req) async {
     if (acceptingRequestId.value != null) return;
+    final currentUser = _supabase.auth.currentUser;
+    if (currentUser == null) {
+      Get.snackbar(
+        'Not Signed In',
+        'Please log in before accepting a ride.',
+        backgroundColor: Colors.redAccent,
+        colorText: Colors.white,
+        snackPosition: SnackPosition.BOTTOM,
+      );
+      return;
+    }
+
     acceptingRequestId.value = req.id;
 
     try {
       final updated = await _supabase
           .from(_table)
-          .update({'status': 'accepted'})
+          .update({
+            'status': 'accepted',
+            'driver_id': currentUser.id,
+          })
           .eq('id', req.id)
           .eq('status', 'searching')
           .select()
@@ -401,7 +421,10 @@ class HomeController extends GetxController {
         return;
       }
 
-      activeRide.value = req.copyWith(status: 'accepted');
+      activeRide.value = req.copyWith(
+        status: 'accepted',
+        driverId: currentUser.id,
+      );
       incomingRequests.removeWhere((item) => item.id == req.id);
       Get.snackbar(
         'Ride Accepted',
@@ -470,6 +493,7 @@ class HomeController extends GetxController {
   /// Updates the active ride's status in Supabase (`ongoing`, `completed`, etc.).
   Future<void> _updateActiveRideStatus(
     String newStatus, {
+    bool clearDriver = false,
     bool clearWhenDone = false,
     String? successTitle,
     String? successMessage,
@@ -479,9 +503,14 @@ class HomeController extends GetxController {
 
     isUpdatingActiveRide.value = true;
     try {
+      final payload = <String, dynamic>{'status': newStatus};
+      if (clearDriver) {
+        payload['driver_id'] = null;
+      }
+
       await _supabase
           .from(_table)
-          .update({'status': newStatus})
+          .update(payload)
           .eq('id', current.id);
 
       if (clearWhenDone) {
@@ -538,13 +567,14 @@ class HomeController extends GetxController {
 
   Future<void> cancelActiveRide() {
     final current = activeRide.value;
-    final nextStatus =
-        current?.status == 'accepted' ? 'searching' : 'canceled';
+    final releaseToPool = current?.status == 'accepted';
+    final nextStatus = releaseToPool ? 'searching' : 'canceled';
     return _updateActiveRideStatus(
       nextStatus,
+      clearDriver: releaseToPool,
       clearWhenDone: true,
       successTitle: 'Ride Cancelled',
-      successMessage: nextStatus == 'searching'
+      successMessage: releaseToPool
           ? 'Request released back to searching.'
           : 'Ride marked as canceled.',
     );
