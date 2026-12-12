@@ -1,11 +1,20 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:get/get.dart';
 import '../../../theme.dart';
 import '../../../widget/custom_button.dart';
-import '../../navigation/bottom_nav.dart';
+import 'auth_controller.dart';
 
 class OtpScreen extends StatefulWidget {
-  const OtpScreen({super.key});
+  final String mobileNumber;
+  final String name;
+
+  const OtpScreen({
+    super.key,
+    required this.mobileNumber,
+    required this.name,
+  });
 
   @override
   State<OtpScreen> createState() => _OtpScreenState();
@@ -13,8 +22,11 @@ class OtpScreen extends StatefulWidget {
 
 class _OtpScreenState extends State<OtpScreen> {
   final int _otpLength = 6;
-  late List<FocusNode> _focusNodes;
-  late List<TextEditingController> _controllers;
+  late final List<FocusNode> _focusNodes;
+  late final List<TextEditingController> _controllers;
+  late final AuthController _authController = Get.isRegistered<AuthController>()
+      ? Get.find<AuthController>()
+      : Get.put(AuthController(), permanent: true);
 
   Timer? _timer;
   int _start = 30;
@@ -23,8 +35,8 @@ class _OtpScreenState extends State<OtpScreen> {
   @override
   void initState() {
     super.initState();
-    _focusNodes = List.generate(_otpLength, (index) => FocusNode());
-    _controllers = List.generate(_otpLength, (index) => TextEditingController(text: "8"));
+    _focusNodes = List.generate(_otpLength, (_) => FocusNode());
+    _controllers = List.generate(_otpLength, (_) => TextEditingController());
     startTimer();
   }
 
@@ -33,6 +45,7 @@ class _OtpScreenState extends State<OtpScreen> {
       _isResendEnabled = false;
       _start = 30;
     });
+    _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (_start == 0) {
         setState(() {
@@ -59,12 +72,23 @@ class _OtpScreenState extends State<OtpScreen> {
     super.dispose();
   }
 
+  void _verifyOtp() {
+    final otp = _controllers.map((c) => c.text).join();
+    _authController.verifyOtp(widget.mobileNumber, otp, name: widget.name);
+  }
+
   void _onOtpChange(String value, int index) {
     if (value.isNotEmpty && index < _otpLength - 1) {
       _focusNodes[index + 1].requestFocus();
-    }
-    if (value.isEmpty && index > 0) {
+    } else if (value.isEmpty && index > 0) {
       _focusNodes[index - 1].requestFocus();
+    }
+
+    if (index == _otpLength - 1 && value.isNotEmpty) {
+      FocusScope.of(context).unfocus();
+      if (!_authController.isLoading.value) {
+        _verifyOtp();
+      }
     }
   }
 
@@ -83,14 +107,14 @@ class _OtpScreenState extends State<OtpScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
+              const Text(
                 "Verify your number",
                 style: TextStyle(fontSize: 24),
               ),
               const SizedBox(height: 8),
               Text(
-                "We have sent a 6-digit OTP to your mobile number.",
-                style: TextStyle(fontSize: 14),
+                "We have sent a 6-digit OTP to ${widget.mobileNumber}.",
+                style: const TextStyle(fontSize: 14),
               ),
               const SizedBox(height: 40),
 
@@ -106,19 +130,30 @@ class _OtpScreenState extends State<OtpScreen> {
                       keyboardType: TextInputType.number,
                       textAlign: TextAlign.center,
                       maxLength: 1,
-                      style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                      inputFormatters: [
+                        FilteringTextInputFormatter.digitsOnly,
+                        LengthLimitingTextInputFormatter(1),
+                      ],
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                      ),
                       decoration: InputDecoration(
                         counterText: "",
                         filled: true,
                         fillColor: Colors.white,
-                        contentPadding: const EdgeInsets.symmetric(vertical: 16),
+                        contentPadding:
+                            const EdgeInsets.symmetric(vertical: 16),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
                           borderSide: BorderSide.none,
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: AppColors.primaryBlue, width: 2),
+                          borderSide: const BorderSide(
+                            color: AppColors.primaryBlue,
+                            width: 2,
+                          ),
                         ),
                       ),
                       onChanged: (value) => _onOtpChange(value, index),
@@ -132,39 +167,38 @@ class _OtpScreenState extends State<OtpScreen> {
               Center(
                 child: _isResendEnabled
                     ? TextButton(
-                  onPressed: startTimer,
-                  child: const Text(
-                    "Resend OTP",
-                    style: TextStyle(color: AppColors.primaryBlue, fontWeight: FontWeight.bold),
-                  ),
-                )
+                        onPressed: () {
+                          _authController.sendOtp(widget.mobileNumber, '');
+                          startTimer();
+                        },
+                        child: const Text(
+                          "Resend OTP",
+                          style: TextStyle(
+                            color: AppColors.primaryBlue,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      )
                     : Text(
-                  "Resend code in 00:${_start.toString().padLeft(2, '0')}",
-                  style: const TextStyle(color: AppColors.textLight),
-                ),
+                        "Resend code in 00:${_start.toString().padLeft(2, '0')}",
+                        style: const TextStyle(color: AppColors.textLight),
+                      ),
               ),
 
               const Spacer(),
 
               // Verify Button
-              CustomButton(
-                text: "Verify & Continue",
-                onTap: () {
-                  // Combine OTP
-                  String otp = _controllers.map((c) => c.text).join();
-                  if (otp.length == _otpLength) {
-                    // Navigate to Home
-                    Navigator.pushAndRemoveUntil(
-                      context,
-                      MaterialPageRoute(builder: (context) => const BottomNav()),
-                          (route) => false,
-                    );
-                  } else {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text("Please enter the complete OTP")),
-                    );
-                  }
-                },
+              Obx(
+                () => CustomButton(
+                  text: _authController.isLoading.value
+                      ? "Verifying..."
+                      : "Verify & Continue",
+                  onTap: () {
+                    if (!_authController.isLoading.value) {
+                      _verifyOtp();
+                    }
+                  },
+                ),
               ),
               const SizedBox(height: 20),
             ],

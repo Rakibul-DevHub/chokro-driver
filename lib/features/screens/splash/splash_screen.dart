@@ -1,5 +1,9 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 import '../../../theme.dart';
+import '../../navigation/bottom_nav.dart';
+import '../auth/auth_controller.dart';
 import '../auth/signup_screen.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -14,6 +18,7 @@ class _SplashScreenState extends State<SplashScreen>
   late final AnimationController _controller;
   late final Animation<double> _scaleAnimation;
   late final Animation<double> _fadeAnimation;
+  Timer? _navigationTimer;
 
   @override
   void initState() {
@@ -38,18 +43,47 @@ class _SplashScreenState extends State<SplashScreen>
     // Start the animation
     _controller.forward();
 
-    // Navigate after 2 seconds (keeps your original timing)
-    Future.delayed(const Duration(seconds: 2), () {
-      if (!mounted) return;
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (context) => const SignupScreen()),
+    // Check session after 2 seconds
+    _navigationTimer?.cancel();
+    _navigationTimer = Timer(const Duration(seconds: 2), _decideRoute);
+  }
+
+  /// Routes to [BottomNav] if a saved session restores, otherwise [SignupScreen].
+  Future<void> _decideRoute() async {
+    if (!mounted) return;
+
+    final AuthController authController = Get.isRegistered<AuthController>()
+        ? Get.find<AuthController>()
+        : Get.put(AuthController(), permanent: true);
+
+    bool isLoggedIn = false;
+    try {
+      isLoggedIn = await authController.tryRestoreSession();
+    } catch (e) {
+      debugPrint('[SPLASH] restore error: $e');
+      isLoggedIn = false;
+    }
+
+    if (!mounted) return;
+
+    if (isLoggedIn) {
+      Get.offAll(
+        () => const BottomNav(),
+        transition: Transition.fadeIn,
+        duration: const Duration(milliseconds: 400),
       );
-    });
+    } else {
+      Get.offAll(
+        () => const SignupScreen(),
+        transition: Transition.fadeIn,
+        duration: const Duration(milliseconds: 400),
+      );
+    }
   }
 
   @override
   void dispose() {
+    _navigationTimer?.cancel();
     _controller.dispose();
     super.dispose();
   }
@@ -68,7 +102,7 @@ class _SplashScreenState extends State<SplashScreen>
               children: [
                 const Icon(Icons.directions_car, size: 80, color: Colors.white),
                 const SizedBox(height: 16),
-                Text(
+                const Text(
                   'Chokro',
                   style: TextStyle(
                     fontSize: 28,
