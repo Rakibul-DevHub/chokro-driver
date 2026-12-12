@@ -169,9 +169,60 @@ class HomeController extends GetxController {
       isOnline.value ? AppColors.green : Colors.blueGrey.shade800;
 
   @override
+  void onInit() {
+    super.onInit();
+    _loadActiveRide();
+  }
+
+  @override
   void onClose() {
     _unsubscribeFromRequests();
     super.onClose();
+  }
+
+  Future<void> _loadActiveRide() async {
+    final currentUser = _supabase.auth.currentUser;
+    if (currentUser == null) return;
+    try {
+      final row = await _supabase
+          .from(_table)
+          .select()
+          .eq('driver_id', currentUser.id)
+          .inFilter('status', ['accepted', 'ongoing'])
+          .order('created_at', ascending: false)
+          .limit(1)
+          .maybeSingle();
+
+      if (row == null) {
+        activeRide.value = null;
+        return;
+      }
+
+      final req = RideRequest.fromJson(row);
+      activeRide.value = req;
+      await _enrichActiveRideRiderInfo(req);
+    } catch (e) {
+      debugPrint('[HOME] _loadActiveRide skipped: $e');
+    }
+  }
+
+  Future<void> _enrichActiveRideRiderInfo(RideRequest req) async {
+    if (req.userId.isEmpty) return;
+    try {
+      final user = await _supabase
+          .from('users')
+          .select('id, name, phone')
+          .eq('id', req.userId)
+          .maybeSingle();
+      if (user != null && activeRide.value?.id == req.id) {
+        activeRide.value = req.copyWith(
+          riderName: (user['name']?.toString().trim().isNotEmpty ?? false)
+              ? user['name'].toString().trim()
+              : req.riderName,
+          riderPhone: user['phone']?.toString() ?? req.riderPhone,
+        );
+      }
+    } catch (_) {}
   }
 
   Future<void> toggleOnline() async {
@@ -292,11 +343,31 @@ class HomeController extends GetxController {
   }
 
   void _handleRealtimeChange(PostgresChangePayload payload) {
-    if (!isOnline.value) return;
-
     final event = payload.eventType;
     final newRec = payload.newRecord;
     final oldRec = payload.oldRecord;
+
+    // Keep activeRide synced in real time (e.g. if rider cancels).
+    final currentActive = activeRide.value;
+    if (currentActive != null) {
+      final changedId = (newRec['id'] ?? oldRec['id'])?.toString();
+      if (changedId == currentActive.id) {
+        if (event == PostgresChangeEvent.delete) {
+          activeRide.value = null;
+        } else {
+          final updatedStatus = newRec['status']?.toString();
+          if (updatedStatus == 'completed' ||
+              updatedStatus == 'canceled' ||
+              updatedStatus == 'searching') {
+            activeRide.value = null;
+          } else if (updatedStatus != null) {
+            activeRide.value = currentActive.copyWith(status: updatedStatus);
+          }
+        }
+      }
+    }
+
+    if (!isOnline.value) return;
 
     if (event == PostgresChangeEvent.delete) {
       final id = oldRec['id']?.toString();

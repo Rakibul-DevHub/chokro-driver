@@ -7,6 +7,8 @@ import '../auth/signup_screen.dart';
 
 class ProfileController extends GetxController {
   final SupabaseClient _supabase = Supabase.instance.client;
+  RealtimeChannel? _profileChannel;
+  RealtimeChannel? _tripsCountChannel;
 
   // ==========================================
   // DRIVER DATA
@@ -43,6 +45,61 @@ class ProfileController extends GetxController {
       ever<Map<String, dynamic>>(auth.cachedUser, _syncFromUser);
     }
     loadProfileFromServer();
+    _subscribeToProfileRealtime();
+  }
+
+  @override
+  void onClose() {
+    _unsubscribeProfileRealtime();
+    super.onClose();
+  }
+
+  void _subscribeToProfileRealtime() {
+    final user = _supabase.auth.currentUser;
+    if (user == null) return;
+
+    _profileChannel ??= _supabase
+        .channel('public:users_profile_${user.id}')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'users',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'id',
+            value: user.id,
+          ),
+          callback: (payload) async {
+            final newRec = payload.newRecord;
+            if (newRec.isNotEmpty) {
+              _syncFromUser(newRec);
+              await StorageService.saveUserData(newRec);
+              _auth?.cachedUser.assignAll(newRec);
+            }
+          },
+        )
+        .subscribe();
+
+    _tripsCountChannel ??= _supabase
+        .channel('public:ride_requests_profile_${user.id}')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'ride_requests',
+          callback: (_) => loadProfileFromServer(),
+        )
+        .subscribe();
+  }
+
+  Future<void> _unsubscribeProfileRealtime() async {
+    if (_profileChannel != null) {
+      await _supabase.removeChannel(_profileChannel!);
+      _profileChannel = null;
+    }
+    if (_tripsCountChannel != null) {
+      await _supabase.removeChannel(_tripsCountChannel!);
+      _tripsCountChannel = null;
+    }
   }
 
   void _syncFromUser(Map<String, dynamic> user) {
