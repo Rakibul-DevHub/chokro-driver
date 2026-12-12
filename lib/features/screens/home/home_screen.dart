@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../../theme.dart';
+import '../auth/auth_controller.dart';
 import 'home_controller.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -12,262 +13,333 @@ class HomeScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: Colors.grey.shade100,
-      body: SingleChildScrollView(
-        child: Column(
-          children: [
-            // ==========================================
-            // TOP HEADER + RADAR CARD (color reacts to online)
-            // ==========================================
-            Obx(() {
-              final bg = c.headerColor;
-              return AnimatedContainer(
-                duration: const Duration(milliseconds: 400),
-                curve: Curves.easeInOut,
-                padding: const EdgeInsets.fromLTRB(20, 60, 20, 24),
-                decoration: BoxDecoration(
-                  color: bg,
-                  borderRadius: const BorderRadius.vertical(
-                    bottom: Radius.circular(24),
-                  ),
-                ),
-                child: Column(
-                  children: [
-                    // Header Row
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Row(
-                          children: [
-                            const Text(
-                              "Chokro-Driver",
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withOpacity(0.2),
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: const Row(
-                                children: [
-                                  Icon(
-                                    Icons.motorcycle,
-                                    color: Colors.white,
-                                    size: 12,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    const Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        "Good morning, sda!",
-                        style: TextStyle(color: Colors.white70),
-                      ),
-                    ),
-                    const SizedBox(height: 24),
+      body: RefreshIndicator(
+        onRefresh: () async {
+          if (c.isOnline.value) {
+            await c.fetchRideRequests();
+          }
+        },
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: Column(
+            children: [
+              // ==========================================
+              // TOP HEADER + RADAR CARD (color reacts to online)
+              // ==========================================
+              Obx(() {
+                final bg = c.headerColor;
+                final driverName = Get.isRegistered<AuthController>()
+                    ? (Get.find<AuthController>().cachedUser['name']
+                            ?.toString() ??
+                        'Driver')
+                    : 'Driver';
 
-                    // Radar Card
-                    Column(
-                      children: [
-                        Container(
-                          height: 90,
-                          width: 90,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: Colors.white24,
-                              width: 1,
-                            ),
-                          ),
-                          child: Center(
-                            child: Container(
-                              height: 60,
-                              width: 60,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: Colors.white38,
-                                  width: 1,
-                                ),
-                              ),
-                              child: const Center(
-                                child: Icon(
-                                  Icons.directions_car,
-                                  color: Colors.white,
-                                  size: 28,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          c.isOnline.value
-                              ? "You are ONLINE"
-                              : "You are OFFLINE",
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          c.isOnline.value
-                              ? "Riders can see your route"
-                              : "Post route and go online",
-                          style: const TextStyle(
-                            color: Colors.white70,
-                            fontSize: 12,
-                          ),
-                        ),
-                        const SizedBox(height: 20),
-                        SizedBox(
-                          width: double.infinity,
-                          height: 50,
-                          child: ElevatedButton.icon(
-                            onPressed: c.toggleOnline,
-                            icon: Icon(
-                              c.isOnline.value
-                                  ? Icons.power_settings_new
-                                  : Icons.flash_on,
-                              color: c.isOnline.value
-                                  ? Colors.red
-                                  : Colors.orange,
-                            ),
-                            label: Text(
-                              c.isOnline.value ? "Go Offline" : "Go Online",
-                              style: TextStyle(
-                                color: bg,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 16,
-                              ),
-                            ),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.white,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              );
-            }),
-
-            // ==========================================
-            // INCOMING RIDE REQUESTS SECTION
-            // ==========================================
-            Obx(() {
-              if (!c.isOnline.value) {
-                return Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Text(
-                    "Go online to receive Carpooling, Ride-Share, and Intercity requests.",
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Colors.grey.shade600,
-                      fontSize: 13,
+                return AnimatedContainer(
+                  duration: const Duration(milliseconds: 400),
+                  curve: Curves.easeInOut,
+                  padding: const EdgeInsets.fromLTRB(20, 60, 20, 24),
+                  decoration: BoxDecoration(
+                    color: bg,
+                    borderRadius: const BorderRadius.vertical(
+                      bottom: Radius.circular(24),
                     ),
                   ),
-                );
-              }
-
-              if (c.incomingRequests.isEmpty) {
-                return Padding(
-                  padding: const EdgeInsets.all(24),
                   child: Column(
                     children: [
-                      Icon(Icons.radar, size: 40, color: Colors.grey.shade400),
-                      const SizedBox(height: 8),
-                      Text(
-                        "No pending ride requests right now.",
-                        style: TextStyle(
-                          color: Colors.grey.shade600,
-                          fontSize: 13,
+                      // Header Row
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Row(
+                            children: [
+                              const Text(
+                                "Chokro-Driver",
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withOpacity(0.2),
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                                child: const Row(
+                                  children: [
+                                    Icon(
+                                      Icons.motorcycle,
+                                      color: Colors.white,
+                                      size: 12,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          "Good morning, $driverName!",
+                          style: const TextStyle(color: Colors.white70),
                         ),
+                      ),
+                      const SizedBox(height: 24),
+
+                      // Radar Card
+                      Column(
+                        children: [
+                          Container(
+                            height: 90,
+                            width: 90,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: Colors.white24,
+                                width: 1,
+                              ),
+                            ),
+                            child: Center(
+                              child: Container(
+                                height: 60,
+                                width: 60,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: Colors.white38,
+                                    width: 1,
+                                  ),
+                                ),
+                                child: const Center(
+                                  child: Icon(
+                                    Icons.directions_car,
+                                    color: Colors.white,
+                                    size: 28,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            c.isOnline.value
+                                ? "You are ONLINE"
+                                : "You are OFFLINE",
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            c.isOnline.value
+                                ? "Riders can see your route"
+                                : "Post route and go online",
+                            style: const TextStyle(
+                              color: Colors.white70,
+                              fontSize: 12,
+                            ),
+                          ),
+                          const SizedBox(height: 20),
+                          SizedBox(
+                            width: double.infinity,
+                            height: 50,
+                            child: ElevatedButton.icon(
+                              onPressed: c.toggleOnline,
+                              icon: Icon(
+                                c.isOnline.value
+                                    ? Icons.power_settings_new
+                                    : Icons.flash_on,
+                                color: c.isOnline.value
+                                    ? Colors.red
+                                    : Colors.orange,
+                              ),
+                              label: Text(
+                                c.isOnline.value ? "Go Offline" : "Go Online",
+                                style: TextStyle(
+                                  color: bg,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 16,
+                                ),
+                              ),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.white,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
                 );
-              }
+              }),
 
-              return Padding(
-                padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              // ==========================================
+              // INCOMING RIDE REQUESTS SECTION
+              // ==========================================
+              Obx(() {
+                if (!c.isOnline.value) {
+                  return Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(
+                      "Go online to receive Carpooling, Ride-Share, and Intercity requests.",
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Colors.grey.shade600,
+                        fontSize: 13,
+                      ),
+                    ),
+                  );
+                }
+
+                if (c.isLoadingRequests.value && c.incomingRequests.isEmpty) {
+                  return const Padding(
+                    padding: EdgeInsets.all(32),
+                    child: Center(child: CircularProgressIndicator()),
+                  );
+                }
+
+                if (c.errorMessage.value.isNotEmpty &&
+                    c.incomingRequests.isEmpty) {
+                  return Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
                       children: [
-                        const Text(
-                          "Ride Requests",
+                        Icon(
+                          Icons.error_outline,
+                          size: 40,
+                          color: Colors.red.shade400,
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          c.errorMessage.value,
+                          textAlign: TextAlign.center,
                           style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.black87,
+                            color: Colors.grey.shade700,
+                            fontSize: 13,
                           ),
                         ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.blue.shade50,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Text(
-                            "${c.incomingRequests.length} Available",
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.primaryBlue,
-                            ),
-                          ),
+                        const SizedBox(height: 12),
+                        ElevatedButton.icon(
+                          onPressed: c.fetchRideRequests,
+                          icon: const Icon(Icons.refresh, size: 18),
+                          label: const Text("Retry"),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 12),
-                    ...c.incomingRequests.map(
-                          (req) => _buildRideRequestCard(c, req),
+                  );
+                }
+
+                if (c.incomingRequests.isEmpty) {
+                  return Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      children: [
+                        Icon(
+                          Icons.radar,
+                          size: 40,
+                          color: Colors.grey.shade400,
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          "No pending ride requests right now.",
+                          style: TextStyle(
+                            color: Colors.grey.shade600,
+                            fontSize: 13,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        TextButton.icon(
+                          onPressed: c.fetchRideRequests,
+                          icon: const Icon(Icons.refresh, size: 16),
+                          label: const Text("Refresh"),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-              );
-            }),
-          ],
+                  );
+                }
+
+                return Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text(
+                            "Ride Requests",
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.black87,
+                            ),
+                          ),
+                          Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.blue.shade50,
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Text(
+                                  "${c.incomingRequests.length} Available",
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppColors.primaryBlue,
+                                  ),
+                                ),
+                              ),
+                              IconButton(
+                                onPressed: c.fetchRideRequests,
+                                icon: const Icon(Icons.refresh, size: 20),
+                                tooltip: "Refresh requests",
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      ...c.incomingRequests.map(
+                        (req) => _buildRideRequestCard(c, req),
+                      ),
+                    ],
+                  ),
+                );
+              }),
+            ],
+          ),
         ),
       ),
     );
   }
 
   // ==========================================
-  // RIDE REQUEST CARD (ACCEPT & CANCEL)
+  // RIDE REQUEST CARD (ACCEPT & SKIP)
   // ==========================================
   Widget _buildRideRequestCard(HomeController c, RideRequest req) {
     Color badgeBg;
     Color badgeText;
     IconData badgeIcon;
 
-    switch (req.type.toLowerCase()) {
+    switch (req.rideType.toLowerCase()) {
       case 'carpooling':
         badgeBg = Colors.green.shade50;
         badgeText = Colors.green.shade700;
@@ -278,6 +350,7 @@ class HomeScreen extends StatelessWidget {
         badgeText = Colors.purple.shade700;
         badgeIcon = Icons.alt_route;
         break;
+      case 'ride_share':
       case 'ride-share':
       default:
         badgeBg = Colors.blue.shade50;
@@ -304,49 +377,94 @@ class HomeScreen extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Request Type Badge + Fare & Distance
+          // Request Type Badge + Vehicle & Date
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 5,
-                ),
-                decoration: BoxDecoration(
-                  color: badgeBg,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(badgeIcon, size: 14, color: badgeText),
-                    const SizedBox(width: 6),
-                    Text(
-                      req.type.toUpperCase(),
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        color: badgeText,
-                        letterSpacing: 0.5,
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: badgeBg,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(badgeIcon, size: 14, color: badgeText),
+                        const SizedBox(width: 6),
+                        Text(
+                          req.displayRideType.toUpperCase(),
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: badgeText,
+                            letterSpacing: 0.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (req.displayPoolType != null)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade100,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        req.displayPoolType!,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.grey.shade700,
+                        ),
                       ),
                     ),
-                  ],
-                ),
+                  if (req.womenOnly)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.pink.shade50,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        "Women Only",
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.pink.shade700,
+                        ),
+                      ),
+                    ),
+                ],
               ),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text(
-                    "৳ ${req.fare}",
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.black87,
+                  if (req.displayVehicleType != null)
+                    Text(
+                      req.displayVehicleType!,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.black87,
+                      ),
                     ),
-                  ),
                   Text(
-                    "${req.distance} • ${req.seats} seat(s)",
+                    req.formattedStartDate,
                     style: TextStyle(
                       fontSize: 11,
                       color: Colors.grey.shade600,
@@ -366,7 +484,7 @@ class HomeScreen extends StatelessWidget {
                 radius: 18,
                 backgroundColor: Colors.grey.shade200,
                 child: Text(
-                  req.riderName[0],
+                  req.riderName[0].toUpperCase(),
                   style: const TextStyle(
                     fontWeight: FontWeight.bold,
                     color: Colors.black87,
@@ -375,21 +493,40 @@ class HomeScreen extends StatelessWidget {
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: Text(
-                  req.riderName,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 14,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      req.riderName,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 14,
+                      ),
+                    ),
+                    if (req.riderPhone != null && req.riderPhone!.isNotEmpty)
+                      Text(
+                        req.riderPhone!,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Colors.grey.shade600,
+                        ),
+                      ),
+                  ],
                 ),
               ),
-              Icon(Icons.star, size: 16, color: Colors.amber.shade600),
-              const SizedBox(width: 4),
-              Text(
-                req.rating.toStringAsFixed(1),
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 13,
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.orange.shade50,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  req.status.toUpperCase(),
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.orange.shade800,
+                  ),
                 ),
               ),
             ],
@@ -418,18 +555,18 @@ class HomeScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      req.pickup,
-                      maxLines: 1,
+                      req.pickupLocation,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 10),
                     Text(
-                      req.dropoff,
-                      maxLines: 1,
+                      req.dropoffLocation,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontSize: 13,
@@ -442,9 +579,47 @@ class HomeScreen extends StatelessWidget {
             ],
           ),
 
+          if (req.morningPickupTime != null ||
+              req.eveningPickupTime != null) ...[
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 12,
+              children: [
+                if (req.morningPickupTime != null)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.wb_sunny_outlined,
+                          size: 14, color: Colors.orange.shade700),
+                      const SizedBox(width: 4),
+                      Text(
+                        "Morning: ${req.morningPickupTime}",
+                        style: TextStyle(
+                            fontSize: 12, color: Colors.grey.shade700),
+                      ),
+                    ],
+                  ),
+                if (req.eveningPickupTime != null)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.nights_stay_outlined,
+                          size: 14, color: Colors.indigo.shade600),
+                      const SizedBox(width: 4),
+                      Text(
+                        "Evening: ${req.eveningPickupTime}",
+                        style: TextStyle(
+                            fontSize: 12, color: Colors.grey.shade700),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          ],
+
           const SizedBox(height: 16),
 
-          // Accept & Cancel Buttons
+          // Accept & Skip Buttons
           Row(
             children: [
               Expanded(
@@ -459,7 +634,7 @@ class HomeScreen extends StatelessWidget {
                     ),
                   ),
                   child: const Text(
-                    "Cancel",
+                    "Skip",
                     style: TextStyle(fontWeight: FontWeight.bold),
                   ),
                 ),
@@ -484,267 +659,6 @@ class HomeScreen extends StatelessWidget {
                 ),
               ),
             ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ==========================================
-  // EXISTING HELPERS
-  // ==========================================
-  String _monthShort(int month) => const [
-    "Jan",
-    "Feb",
-    "Mar",
-    "Apr",
-    "May",
-    "Jun",
-    "Jul",
-    "Aug",
-    "Sep",
-    "Oct",
-    "Nov",
-    "Dec",
-  ][month - 1];
-
-  Widget _buildPoolTypeCard({
-    required String title,
-    required IconData icon,
-    required bool isSelected,
-    required VoidCallback onTap,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: isSelected ? AppColors.primaryBlue : Colors.grey.shade200,
-          ),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              icon,
-              size: 14,
-              color: isSelected ? AppColors.primaryBlue : Colors.grey,
-            ),
-            const SizedBox(width: 8),
-            Text(
-              title,
-              style: TextStyle(
-                fontSize: 12,
-                color: isSelected ? AppColors.primaryBlue : Colors.grey,
-                fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildVehicleCard(
-      HomeController c,
-      int index,
-      String title,
-      IconData icon,
-      Color color,
-      ) {
-    final isSel = c.selectedVehicle.value == index;
-    return Expanded(
-      child: GestureDetector(
-        onTap: () => c.selectVehicle(index),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 16),
-          decoration: BoxDecoration(
-            color: isSel ? AppColors.greenLight : Colors.white,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: isSel ? AppColors.greenBorder : Colors.grey.shade200,
-              width: 1.5,
-            ),
-          ),
-          child: Column(
-            children: [
-              Icon(icon, color: color, size: 30),
-              const SizedBox(height: 8),
-              Text(
-                title,
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  color: isSel ? AppColors.textGreen : AppColors.textDark,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildLocationField({
-    required String label,
-    required String initialValue,
-    required Color dotColor,
-    required ValueChanged<String> onChanged,
-  }) {
-    final textCtrl = TextEditingController(text: initialValue);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 10,
-            color: Colors.grey,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        const SizedBox(height: 6),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Row(
-            children: [
-              Icon(Icons.circle, color: dotColor, size: 12),
-              const SizedBox(width: 12),
-              Expanded(
-                child: TextField(
-                  controller: textCtrl,
-                  onChanged: onChanged,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w500,
-                    fontSize: 14,
-                  ),
-                  decoration: const InputDecoration(
-                    border: InputBorder.none,
-                    isDense: true,
-                    contentPadding: EdgeInsets.symmetric(vertical: 12),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildTimePill(HomeController c, String text, {required int index}) {
-    final isActive = c.selectedTimePill.value == index;
-    return GestureDetector(
-      onTap: () => c.selectTimePill(index),
-      child: Container(
-        margin: const EdgeInsets.only(right: 8),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        decoration: BoxDecoration(
-          color: isActive ? Colors.blue.shade50 : Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: isActive ? AppColors.primaryBlue : Colors.grey.shade300,
-          ),
-        ),
-        child: Text(
-          text,
-          style: TextStyle(
-            fontSize: 12,
-            color: isActive ? AppColors.primaryBlue : Colors.grey,
-            fontWeight: isActive ? FontWeight.bold : FontWeight.normal,
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildDateTimeCard({
-    required String label,
-    required String value,
-    required IconData icon,
-    required VoidCallback onTap,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              label,
-              style: const TextStyle(fontSize: 10, color: Colors.grey),
-            ),
-            const SizedBox(height: 6),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  value,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 13,
-                  ),
-                ),
-                Icon(icon, size: 16, color: Colors.grey),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCounterBtn(IconData icon, VoidCallback onTap) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(6),
-        decoration: BoxDecoration(
-          color: Colors.grey.shade100,
-          borderRadius: BorderRadius.circular(6),
-        ),
-        child: Icon(icon, size: 16, color: Colors.black87),
-      ),
-    );
-  }
-
-  void _showFareDialog(BuildContext context, HomeController c) {
-    final txt = TextEditingController(text: "${c.farePerSeat.value}");
-    Get.dialog(
-      AlertDialog(
-        title: const Text("Set Fare"),
-        content: TextField(
-          controller: txt,
-          keyboardType: TextInputType.number,
-          decoration: const InputDecoration(
-            prefixText: "৳ ",
-            border: OutlineInputBorder(),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Get.back(),
-            child: const Text("Cancel"),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              final v = int.tryParse(txt.text);
-              if (v != null && v > 0) c.farePerSeat.value = v;
-              Get.back();
-            },
-            child: const Text("Save"),
           ),
         ],
       ),
