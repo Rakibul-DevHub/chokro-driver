@@ -23,6 +23,12 @@ class IncomeController extends GetxController {
     },
   ].obs;
 
+  /// Total sum of all ride values in [incomeHistory].
+  double get totalRideValue => incomeHistory.fold<double>(
+        0.0,
+        (sum, item) => sum + (double.tryParse(item['amount'] ?? '') ?? 0.0),
+      );
+
   // ==========================================
   // ACTIONS
   // ==========================================
