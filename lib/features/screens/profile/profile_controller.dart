@@ -137,10 +137,21 @@ class ProfileController extends GetxController {
 
     isSavingProfile.value = true;
     try {
-      await _supabase
+      final updated = await _supabase
           .from('users')
           .update({'name': name, 'nid': nid})
-          .eq('id', user.id);
+          .eq('id', user.id)
+          .select()
+          .maybeSingle();
+
+      if (updated == null) {
+        await _supabase.from('users').upsert({
+          'id': user.id,
+          if (user.phone != null) 'phone': user.phone,
+          'name': name,
+          'nid': nid,
+        }).select().single();
+      }
 
       driverName.value = name;
       driverNid.value = nid;
@@ -205,34 +216,53 @@ class ProfileController extends GetxController {
 
     isSavingVehicle.value = true;
     try {
-      await _supabase.from('users').update({
-        'vehicle_type': type,
-        'vehicle_model': model,
-        'vehicle_plate': plate,
-      }).eq('id', user.id);
+      final updated = await _supabase
+          .from('users')
+          .update({
+            'vehicle_type': type,
+            'vehicle_model': model,
+            'vehicle_plate': plate,
+          })
+          .eq('id', user.id)
+          .select()
+          .maybeSingle();
+
+      if (updated == null) {
+        await _supabase.from('users').upsert({
+          'id': user.id,
+          if (user.phone != null) 'phone': user.phone,
+          if (driverName.value.isNotEmpty && driverName.value != 'Driver')
+            'name': driverName.value,
+          'vehicle_type': type,
+          'vehicle_model': model,
+          'vehicle_plate': plate,
+        }).select().single();
+      }
 
       await _applyLocalVehicle(type: type, model: model, plate: plate);
 
       Get.snackbar(
         "Success",
-        "Vehicle information saved successfully.",
+        "Vehicle information saved to server.",
         snackPosition: SnackPosition.BOTTOM,
         backgroundColor: Colors.green,
         colorText: Colors.white,
       );
       return true;
     } on PostgrestException catch (e) {
+      debugPrint('[PROFILE] saveVehicle PostgrestException: $e');
       // If vehicle columns are not in Supabase schema cache yet, still persist locally.
       if (e.code == 'PGRST204' ||
           e.message.contains('schema cache') ||
           e.message.contains('vehicle_')) {
         await _applyLocalVehicle(type: type, model: model, plate: plate);
         Get.snackbar(
-          "Saved Locally",
-          "Saved on device. Run the SQL in Supabase to sync vehicle columns.",
+          "Saved Locally Only",
+          "Add vehicle_type, vehicle_model, vehicle_plate columns in Supabase SQL Editor to sync to server.",
           snackPosition: SnackPosition.BOTTOM,
           backgroundColor: Colors.orange,
           colorText: Colors.white,
+          duration: const Duration(seconds: 5),
         );
         return true;
       }
@@ -246,6 +276,7 @@ class ProfileController extends GetxController {
       );
       return false;
     } catch (e) {
+      debugPrint('[PROFILE] saveVehicle error: $e');
       Get.snackbar(
         "Error",
         "Failed to save vehicle: $e",
