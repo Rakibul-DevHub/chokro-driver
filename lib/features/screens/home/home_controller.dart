@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -117,8 +118,10 @@ class HomeController extends GetxController {
 
   final SupabaseClient _supabase = Supabase.instance.client;
   RealtimeChannel? _requestsChannel;
+  Timer? _fallbackPollTimer;
 
   final isOnline = false.obs;
+  final isRealtimeConnected = false.obs;
   final selectedVehicle = 0.obs;
   final selectedTimePill = 0.obs;
   final farePerSeat = 150.obs;
@@ -228,22 +231,111 @@ class HomeController extends GetxController {
 
   void _subscribeToRequests() {
     if (_requestsChannel != null) return;
+
     _requestsChannel = _supabase
         .channel('public:ride_requests')
         .onPostgresChanges(
           event: PostgresChangeEvent.all,
           schema: 'public',
           table: _table,
-          callback: (_) {
-            if (isOnline.value) {
-              fetchRideRequests();
-            }
-          },
+          callback: _handleRealtimeChange,
         )
-        .subscribe();
+        .subscribe((status, error) {
+      debugPrint('[REALTIME] status=$status error=$error');
+      isRealtimeConnected.value =
+          status == RealtimeSubscribeStatus.subscribed;
+    });
+
+    // Fallback poll only when Realtime is not connected.
+    _fallbackPollTimer?.cancel();
+    _fallbackPollTimer = Timer.periodic(const Duration(seconds: 10), (_) {
+      if (isOnline.value && !isRealtimeConnected.value) {
+        fetchRideRequests();
+      }
+    });
+  }
+
+  void _handleRealtimeChange(PostgresChangePayload payload) {
+    if (!isOnline.value) return;
+
+    final event = payload.eventType;
+    final newRec = payload.newRecord;
+    final oldRec = payload.oldRecord;
+
+    if (event == PostgresChangeEvent.delete) {
+      final id = oldRec['id']?.toString();
+      if (id != null) {
+        incomingRequests.removeWhere((r) => r.id == id);
+      }
+      return;
+    }
+
+    if (newRec.isEmpty) {
+      fetchRideRequests();
+      return;
+    }
+
+    final id = newRec['id']?.toString();
+    final status = newRec['status']?.toString();
+    if (id == null) return;
+
+    if (status == 'searching') {
+      final req = RideRequest.fromJson(newRec);
+      final idx = incomingRequests.indexWhere((r) => r.id == id);
+      if (idx == -1) {
+        incomingRequests.insert(0, req);
+      } else {
+        incomingRequests[idx] = req;
+      }
+      _enrichRiderInfo(req);
+    } else {
+      incomingRequests.removeWhere((r) => r.id == id);
+    }
+  }
+
+  Future<void> _enrichRiderInfo(RideRequest req) async {
+    if (req.userId.isEmpty) return;
+    try {
+      final user = await _supabase
+          .from('users')
+          .select('id, name, phone')
+          .eq('id', req.userId)
+          .maybeSingle();
+      if (user == null) return;
+
+      final idx = incomingRequests.indexWhere((r) => r.id == req.id);
+      if (idx != -1) {
+        final current = incomingRequests[idx];
+        incomingRequests[idx] = RideRequest(
+          id: current.id,
+          userId: current.userId,
+          rideType: current.rideType,
+          poolType: current.poolType,
+          vehicleType: current.vehicleType,
+          womenOnly: current.womenOnly,
+          pickupLocation: current.pickupLocation,
+          dropoffLocation: current.dropoffLocation,
+          startDate: current.startDate,
+          endDate: current.endDate,
+          morningPickupTime: current.morningPickupTime,
+          eveningPickupTime: current.eveningPickupTime,
+          status: current.status,
+          createdAt: current.createdAt,
+          riderName: (user['name']?.toString().trim().isNotEmpty ?? false)
+              ? user['name'].toString().trim()
+              : current.riderName,
+          riderPhone: user['phone']?.toString() ?? current.riderPhone,
+        );
+      }
+    } catch (_) {
+      // Best-effort lookup; RLS on `users` may restrict reading other profiles.
+    }
   }
 
   Future<void> _unsubscribeFromRequests() async {
+    _fallbackPollTimer?.cancel();
+    _fallbackPollTimer = null;
+    isRealtimeConnected.value = false;
     final channel = _requestsChannel;
     if (channel != null) {
       _requestsChannel = null;

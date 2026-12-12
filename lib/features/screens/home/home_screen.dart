@@ -142,7 +142,9 @@ class HomeScreen extends StatelessWidget {
                           const SizedBox(height: 4),
                           Text(
                             c.isOnline.value
-                                ? "Riders can see your route"
+                                ? (c.isRealtimeConnected.value
+                                    ? "Live • Listening for ride requests"
+                                    : "Online • Syncing ride requests")
                                 : "Post route and go online",
                             style: const TextStyle(
                               color: Colors.white70,
