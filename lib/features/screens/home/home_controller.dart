@@ -111,6 +111,31 @@ class RideRequest {
     if (parsed == null) return startDate;
     return '${parsed.year}-${parsed.month.toString().padLeft(2, '0')}-${parsed.day.toString().padLeft(2, '0')}';
   }
+
+  RideRequest copyWith({
+    String? status,
+    String? riderName,
+    String? riderPhone,
+  }) {
+    return RideRequest(
+      id: id,
+      userId: userId,
+      rideType: rideType,
+      poolType: poolType,
+      vehicleType: vehicleType,
+      womenOnly: womenOnly,
+      pickupLocation: pickupLocation,
+      dropoffLocation: dropoffLocation,
+      startDate: startDate,
+      endDate: endDate,
+      morningPickupTime: morningPickupTime,
+      eveningPickupTime: eveningPickupTime,
+      status: status ?? this.status,
+      createdAt: createdAt,
+      riderName: riderName ?? this.riderName,
+      riderPhone: riderPhone ?? this.riderPhone,
+    );
+  }
 }
 
 class HomeController extends GetxController {
@@ -128,6 +153,10 @@ class HomeController extends GetxController {
 
   final isLoadingRequests = false.obs;
   final errorMessage = ''.obs;
+  final acceptingRequestId = RxnString();
+  final isUpdatingActiveRide = false.obs;
+  final skippedCount = 0.obs;
+  final Set<String> _skippedRequestIds = <String>{};
   final activeRide = Rxn<RideRequest>();
   final incomingRequests = <RideRequest>[].obs;
 
@@ -209,7 +238,9 @@ class HomeController extends GetxController {
         }
       }
 
-      incomingRequests.value = rows.map((row) {
+      incomingRequests.value = rows
+          .where((row) => !_skippedRequestIds.contains(row['id']?.toString()))
+          .map((row) {
         final uid = row['user_id']?.toString();
         final user = uid != null ? usersById[uid] : null;
         return RideRequest.fromJson(
@@ -280,6 +311,7 @@ class HomeController extends GetxController {
     if (id == null) return;
 
     if (status == 'searching') {
+      if (_skippedRequestIds.contains(id)) return;
       final req = RideRequest.fromJson(newRec);
       final idx = incomingRequests.indexWhere((r) => r.id == id);
       if (idx == -1) {
@@ -345,6 +377,9 @@ class HomeController extends GetxController {
 
   /// Marks a searching ride request as `accepted` on Supabase.
   Future<void> acceptRequest(RideRequest req) async {
+    if (acceptingRequestId.value != null) return;
+    acceptingRequestId.value = req.id;
+
     try {
       final updated = await _supabase
           .from(_table)
@@ -366,7 +401,7 @@ class HomeController extends GetxController {
         return;
       }
 
-      activeRide.value = req;
+      activeRide.value = req.copyWith(status: 'accepted');
       incomingRequests.removeWhere((item) => item.id == req.id);
       Get.snackbar(
         'Ride Accepted',
@@ -391,18 +426,130 @@ class HomeController extends GetxController {
         colorText: Colors.white,
         snackPosition: SnackPosition.BOTTOM,
       );
+    } finally {
+      acceptingRequestId.value = null;
     }
   }
 
-  /// Dismisses a ride request locally from the driver's feed.
-  void cancelRequest(RideRequest req) {
+  /// Skips a ride request locally and keeps it hidden across refreshes.
+  void skipRequest(RideRequest req) {
+    _skippedRequestIds.add(req.id);
+    skippedCount.value = _skippedRequestIds.length;
     incomingRequests.removeWhere((item) => item.id == req.id);
+
     Get.snackbar(
       'Request Skipped',
-      'Dismissed ${req.riderName}\'s ${req.displayRideType} request.',
-      backgroundColor: Colors.redAccent,
+      'Skipped ${req.riderName}\'s ${req.displayRideType} request.',
+      backgroundColor: Colors.blueGrey.shade700,
       colorText: Colors.white,
       snackPosition: SnackPosition.BOTTOM,
+      mainButton: TextButton(
+        onPressed: () {
+          _skippedRequestIds.remove(req.id);
+          skippedCount.value = _skippedRequestIds.length;
+          if (!incomingRequests.any((r) => r.id == req.id)) {
+            incomingRequests.insert(0, req);
+          }
+          if (Get.isSnackbarOpen) Get.back();
+        },
+        child: const Text(
+          'UNDO',
+          style: TextStyle(color: Colors.amber, fontWeight: FontWeight.bold),
+        ),
+      ),
     );
   }
+
+  /// Clears locally skipped request IDs and reloads searching requests.
+  Future<void> clearSkippedRequests() async {
+    _skippedRequestIds.clear();
+    skippedCount.value = 0;
+    await fetchRideRequests();
+  }
+
+  /// Updates the active ride's status in Supabase (`ongoing`, `completed`, etc.).
+  Future<void> _updateActiveRideStatus(
+    String newStatus, {
+    bool clearWhenDone = false,
+    String? successTitle,
+    String? successMessage,
+  }) async {
+    final current = activeRide.value;
+    if (current == null || isUpdatingActiveRide.value) return;
+
+    isUpdatingActiveRide.value = true;
+    try {
+      await _supabase
+          .from(_table)
+          .update({'status': newStatus})
+          .eq('id', current.id);
+
+      if (clearWhenDone) {
+        activeRide.value = null;
+        if (isOnline.value) {
+          await fetchRideRequests();
+        }
+      } else {
+        activeRide.value = current.copyWith(status: newStatus);
+      }
+
+      if (successTitle != null && successMessage != null) {
+        Get.snackbar(
+          successTitle,
+          successMessage,
+          backgroundColor: Colors.green,
+          colorText: Colors.white,
+          snackPosition: SnackPosition.BOTTOM,
+        );
+      }
+    } on PostgrestException catch (e) {
+      Get.snackbar(
+        'Update Failed',
+        e.message,
+        backgroundColor: Colors.redAccent,
+        colorText: Colors.white,
+        snackPosition: SnackPosition.BOTTOM,
+      );
+    } catch (_) {
+      Get.snackbar(
+        'Update Failed',
+        'Could not update ride status. Please try again.',
+        backgroundColor: Colors.redAccent,
+        colorText: Colors.white,
+        snackPosition: SnackPosition.BOTTOM,
+      );
+    } finally {
+      isUpdatingActiveRide.value = false;
+    }
+  }
+
+  Future<void> startActiveRide() => _updateActiveRideStatus(
+        'ongoing',
+        successTitle: 'Ride Started',
+        successMessage: 'Trip is now ongoing.',
+      );
+
+  Future<void> completeActiveRide() => _updateActiveRideStatus(
+        'completed',
+        clearWhenDone: true,
+        successTitle: 'Ride Completed',
+        successMessage: 'Trip marked as completed.',
+      );
+
+  Future<void> cancelActiveRide() {
+    final current = activeRide.value;
+    final nextStatus =
+        current?.status == 'accepted' ? 'searching' : 'canceled';
+    return _updateActiveRideStatus(
+      nextStatus,
+      clearWhenDone: true,
+      successTitle: 'Ride Cancelled',
+      successMessage: nextStatus == 'searching'
+          ? 'Request released back to searching.'
+          : 'Ride marked as canceled.',
+    );
+  }
+
+  /// Backwards-compatible alias for skipping a ride request.
+  void cancelRequest(RideRequest req) => skipRequest(req);
 }

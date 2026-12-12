@@ -189,6 +189,15 @@ class HomeScreen extends StatelessWidget {
               }),
 
               // ==========================================
+              // ACTIVE RIDE SECTION
+              // ==========================================
+              Obx(() {
+                final active = c.activeRide.value;
+                if (active == null) return const SizedBox.shrink();
+                return _buildActiveRideCard(c, active);
+              }),
+
+              // ==========================================
               // INCOMING RIDE REQUESTS SECTION
               // ==========================================
               Obx(() {
@@ -263,10 +272,24 @@ class HomeScreen extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 8),
-                        TextButton.icon(
-                          onPressed: c.fetchRideRequests,
-                          icon: const Icon(Icons.refresh, size: 16),
-                          label: const Text("Refresh"),
+                        Wrap(
+                          spacing: 8,
+                          alignment: WrapAlignment.center,
+                          children: [
+                            TextButton.icon(
+                              onPressed: c.fetchRideRequests,
+                              icon: const Icon(Icons.refresh, size: 16),
+                              label: const Text("Refresh"),
+                            ),
+                            if (c.skippedCount.value > 0)
+                              TextButton.icon(
+                                onPressed: c.clearSkippedRequests,
+                                icon: const Icon(Icons.restore, size: 16),
+                                label: Text(
+                                  "Show skipped (${c.skippedCount.value})",
+                                ),
+                              ),
+                          ],
                         ),
                       ],
                     ),
@@ -622,46 +645,201 @@ class HomeScreen extends StatelessWidget {
           const SizedBox(height: 16),
 
           // Accept & Skip Buttons
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: () => c.cancelRequest(req),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.red,
-                    side: const BorderSide(color: Colors.red),
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
+          Obx(() {
+            final isAcceptingThis = c.acceptingRequestId.value == req.id;
+            final isBusy = c.acceptingRequestId.value != null;
+            return Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: isBusy ? null : () => c.skipRequest(req),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.red,
+                      side: const BorderSide(color: Colors.red),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
                     ),
-                  ),
-                  child: const Text(
-                    "Skip",
-                    style: TextStyle(fontWeight: FontWeight.bold),
+                    child: const Text(
+                      "Skip",
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                flex: 2,
-                child: ElevatedButton(
-                  onPressed: () => c.acceptRequest(req),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.green,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
+                const SizedBox(width: 12),
+                Expanded(
+                  flex: 2,
+                  child: ElevatedButton(
+                    onPressed: isBusy ? null : () => c.acceptRequest(req),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.green,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    child: isAcceptingThis
+                        ? const SizedBox(
+                            height: 18,
+                            width: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Text(
+                            "Accept Ride",
+                            style: TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                  ),
+                ),
+              ],
+            );
+          }),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildActiveRideCard(HomeController c, RideRequest req) {
+    final isOngoing = req.status == 'ongoing';
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.primaryBlue, width: 1.5),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.05),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  const Icon(
+                    Icons.directions_car,
+                    color: AppColors.primaryBlue,
+                    size: 18,
+                  ),
+                  const SizedBox(width: 8),
+                  const Text(
+                    "Active Ride",
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
                     ),
                   ),
-                  child: const Text(
-                    "Accept Ride",
-                    style: TextStyle(fontWeight: FontWeight.bold),
+                ],
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: isOngoing ? Colors.green.shade50 : Colors.blue.shade50,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  req.status.toUpperCase(),
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                    color: isOngoing
+                        ? Colors.green.shade700
+                        : AppColors.primaryBlue,
                   ),
                 ),
               ),
             ],
           ),
+          const Divider(height: 20),
+          Text(
+            req.riderName +
+                ((req.riderPhone != null && req.riderPhone!.isNotEmpty)
+                    ? " • ${req.riderPhone}"
+                    : ""),
+            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            "From: ${req.pickupLocation}",
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 13),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            "To: ${req.dropoffLocation}",
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 13),
+          ),
+          const SizedBox(height: 14),
+          Obx(() {
+            final updating = c.isUpdatingActiveRide.value;
+            return Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: updating ? null : c.cancelActiveRide,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.red,
+                      side: const BorderSide(color: Colors.red),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    child: const Text(
+                      "Cancel",
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  flex: 2,
+                  child: ElevatedButton(
+                    onPressed: updating
+                        ? null
+                        : (isOngoing ? c.completeActiveRide : c.startActiveRide),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor:
+                          isOngoing ? Colors.green : AppColors.primaryBlue,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    child: updating
+                        ? const SizedBox(
+                            height: 18,
+                            width: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : Text(
+                            isOngoing ? "Complete Ride" : "Start Ride",
+                            style: const TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                  ),
+                ),
+              ],
+            );
+          }),
         ],
       ),
     );
