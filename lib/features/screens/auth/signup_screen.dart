@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:get/get.dart';
 import '../../../theme.dart';
 import '../../../widget/custom_button.dart';
+import 'auth_controller.dart';
 import 'otp_screen.dart';
 
 class SignupScreen extends StatefulWidget {
@@ -17,7 +19,9 @@ class _SignupScreenState extends State<SignupScreen> {
   final _nameController = TextEditingController(text: "Rofiq");
   final _mobileController = TextEditingController(text: "01325872587");
 
-  bool _isSubmitting = false;
+  late final AuthController _authController = Get.isRegistered<AuthController>()
+      ? Get.find<AuthController>()
+      : Get.put(AuthController(), permanent: true);
 
   @override
   void dispose() {
@@ -26,25 +30,17 @@ class _SignupScreenState extends State<SignupScreen> {
     super.dispose();
   }
 
-  void _onContinue() {
+  Future<void> _onContinue() async {
     FocusScope.of(context).unfocus(); // hide keyboard
 
     if (_formKey.currentState?.validate() ?? false) {
-      setState(() => _isSubmitting = true);
-
-      // Grab trimmed values
       final name = _nameController.text.trim();
       final mobile = _mobileController.text.trim();
 
-      // TODO: call your API / controller here
-      // debugPrint("Name: $name, Mobile: $mobile");
-
-      Navigator.push(
-        context,
-        MaterialPageRoute(builder: (context) => const OtpScreen()),
-      );
-
-      setState(() => _isSubmitting = false);
+      final sent = await _authController.sendOtp(mobile, name);
+      if (sent) {
+        Get.to(() => OtpScreen(mobileNumber: mobile, name: name));
+      }
     }
   }
 
@@ -119,9 +115,17 @@ class _SignupScreenState extends State<SignupScreen> {
                       const Spacer(),
 
                       // ================= Continue Button =================
-                      CustomButton(
-                        text: _isSubmitting ? "Please wait..." : "Continue",
-                        onTap: _onContinue,
+                      Obx(
+                        () => CustomButton(
+                          text: _authController.isLoading.value
+                              ? "Please wait..."
+                              : "Continue",
+                          onTap: () {
+                            if (!_authController.isLoading.value) {
+                              _onContinue();
+                            }
+                          },
+                        ),
                       ),
                       const SizedBox(height: 20),
                     ],
@@ -166,7 +170,7 @@ class _SignupScreenState extends State<SignupScreen> {
       filled: true,
       fillColor: Colors.white,
       contentPadding:
-      const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide.none,

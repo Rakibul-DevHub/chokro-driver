@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import '../auth/auth_controller.dart';
 
 class ProfileController extends GetxController {
   // ==========================================
   // DRIVER DATA
   // ==========================================
-  final driverName = "sda".obs;
+  final driverName = "Driver".obs;
   final driverPhone = "+880 1712-345678".obs;
   final driverRating = 4.8.obs;
   final totalTrips = 32.obs;
@@ -16,6 +18,32 @@ class ProfileController extends GetxController {
   final vehicleType = "Bike".obs; // Bike, CNG, Car
   final vehicleModel = "Bajaj Pulsar 150".obs;
   final vehiclePlate = "DHAKA METRO-HA-12-3456".obs;
+
+  AuthController? get _auth =>
+      Get.isRegistered<AuthController>() ? Get.find<AuthController>() : null;
+
+  @override
+  void onInit() {
+    super.onInit();
+    final auth = _auth;
+    if (auth != null) {
+      _syncFromUser(auth.cachedUser);
+      ever<Map<String, dynamic>>(auth.cachedUser, _syncFromUser);
+    }
+  }
+
+  void _syncFromUser(Map<String, dynamic> user) {
+    final name = user['name']?.toString();
+    final phone = user['phone']?.toString() ??
+        Supabase.instance.client.auth.currentUser?.phone;
+
+    if (name != null && name.isNotEmpty) {
+      driverName.value = name;
+    }
+    if (phone != null && phone.isNotEmpty) {
+      driverPhone.value = phone;
+    }
+  }
 
   // ==========================================
   // ACTIONS
@@ -33,7 +61,6 @@ class ProfileController extends GetxController {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Vehicle Type (Dropdown simulation via text for simplicity, or use DropdownButton)
             TextField(
               controller: typeCtrl,
               decoration: const InputDecoration(
@@ -43,7 +70,6 @@ class ProfileController extends GetxController {
               ),
             ),
             const SizedBox(height: 12),
-            // Model
             TextField(
               controller: modelCtrl,
               decoration: const InputDecoration(
@@ -53,7 +79,6 @@ class ProfileController extends GetxController {
               ),
             ),
             const SizedBox(height: 12),
-            // Plate Number
             TextField(
               controller: plateCtrl,
               decoration: const InputDecoration(
@@ -71,7 +96,6 @@ class ProfileController extends GetxController {
           ),
           ElevatedButton(
             onPressed: () {
-              // Save logic
               vehicleType.value = typeCtrl.text.trim();
               vehicleModel.value = modelCtrl.text.trim();
               vehiclePlate.value = plateCtrl.text.trim();
@@ -93,12 +117,26 @@ class ProfileController extends GetxController {
   }
 
   // Settings actions
-  void logout() {
-    Get.snackbar(
-      "Logged Out",
-      "You have been logged out safely.",
-      snackPosition: SnackPosition.BOTTOM,
+  Future<void> logout() async {
+    final shouldLogout = await Get.dialog<bool>(
+      AlertDialog(
+        title: const Text('Log Out'),
+        content: const Text('Are you sure you want to log out?'),
+        actions: [
+          TextButton(
+            onPressed: () => Get.back(result: false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Get.back(result: true),
+            child: const Text('Logout', style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
     );
-    // Get.offAll(() => const LoginScreen());
+
+    if (shouldLogout == true && _auth != null) {
+      await _auth!.logout();
+    }
   }
 }
