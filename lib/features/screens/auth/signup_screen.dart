@@ -16,8 +16,8 @@ class SignupScreen extends StatefulWidget {
 class _SignupScreenState extends State<SignupScreen> {
   final _formKey = GlobalKey<FormState>();
 
-  final _nameController = TextEditingController(text: "Rakibul");
-  final _mobileController = TextEditingController(text: "01766035958");
+  final _nameController = TextEditingController(/*text: "Rakibul"*/);
+  final _mobileController = TextEditingController(/*text: "01766035958"*/);
 
   late final AuthController _authController = Get.isRegistered<AuthController>()
       ? Get.find<AuthController>()
