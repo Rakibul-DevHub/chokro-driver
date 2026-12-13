@@ -335,7 +335,7 @@ class HomeController extends GetxController {
 
     // Fallback poll only when Realtime is not connected.
     _fallbackPollTimer?.cancel();
-    _fallbackPollTimer = Timer.periodic(const Duration(seconds: 10), (_) {
+    _fallbackPollTimer = Timer.periodic(const Duration(seconds: 3), (_) {
       if (isOnline.value && !isRealtimeConnected.value) {
         fetchRideRequests();
       }

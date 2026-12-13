@@ -271,26 +271,16 @@ class HomeScreen extends StatelessWidget {
                             fontSize: 13,
                           ),
                         ),
-                        const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 8,
-                          alignment: WrapAlignment.center,
-                          children: [
-                            TextButton.icon(
-                              onPressed: c.fetchRideRequests,
-                              icon: const Icon(Icons.refresh, size: 16),
-                              label: const Text("Refresh"),
+                        if (c.skippedCount.value > 0) ...[
+                          const SizedBox(height: 8),
+                          TextButton.icon(
+                            onPressed: c.clearSkippedRequests,
+                            icon: const Icon(Icons.restore, size: 16),
+                            label: Text(
+                              "Show skipped (${c.skippedCount.value})",
                             ),
-                            if (c.skippedCount.value > 0)
-                              TextButton.icon(
-                                onPressed: c.clearSkippedRequests,
-                                icon: const Icon(Icons.restore, size: 16),
-                                label: Text(
-                                  "Show skipped (${c.skippedCount.value})",
-                                ),
-                              ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ],
                     ),
                   );
@@ -312,32 +302,23 @@ class HomeScreen extends StatelessWidget {
                               color: Colors.black87,
                             ),
                           ),
-                          Row(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 3,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Colors.blue.shade50,
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Text(
-                                  "${c.incomingRequests.length} Available",
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.bold,
-                                    color: AppColors.primaryBlue,
-                                  ),
-                                ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.blue.shade50,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              "${c.incomingRequests.length} Available",
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.primaryBlue,
                               ),
-                              IconButton(
-                                onPressed: c.fetchRideRequests,
-                                icon: const Icon(Icons.refresh, size: 20),
-                                tooltip: "Refresh requests",
-                              ),
-                            ],
+                            ),
                           ),
                         ],
                       ),
