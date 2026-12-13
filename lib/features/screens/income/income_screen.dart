@@ -200,7 +200,7 @@ class IncomeScreen extends StatelessWidget {
                           padding: EdgeInsets.symmetric(vertical: 20),
                           child: Center(
                             child: Text(
-                              "No completed rides yet.",
+                              "No ride earnings recorded yet.",
                               style: TextStyle(
                                 color: Colors.grey,
                                 fontSize: 12,

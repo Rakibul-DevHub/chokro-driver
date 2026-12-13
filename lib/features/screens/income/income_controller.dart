@@ -82,27 +82,30 @@ class IncomeController extends GetxController {
         } catch (_) {}
       }
 
-      final parsed = rows.map((row) {
+      final parsed = <Map<String, String>>[];
+      for (final row in rows) {
+        final rawFare = row['fare'] ?? row['amount'] ?? row['price'];
+        if (rawFare == null) continue;
+        final amountVal = (rawFare is num)
+            ? rawFare.toDouble()
+            : (double.tryParse(rawFare.toString()) ?? 0.0);
+        if (amountVal <= 0) continue;
+
         final uid = row['user_id']?.toString();
         final riderName = (uid != null ? namesById[uid] : null) ?? 'Rider';
         final rideType = _formatRideType(row['ride_type']?.toString());
         final vehicle = _formatVehicleType(row['vehicle_type']?.toString());
         final typeLabel = vehicle != null ? '$rideType • $vehicle' : rideType;
 
-        final rawFare = row['fare'] ?? row['amount'] ?? row['price'] ?? 0;
-        final amountVal = (rawFare is num)
-            ? rawFare.toDouble()
-            : (double.tryParse(rawFare.toString()) ?? 0.0);
-
-        return <String, String>{
+        parsed.add(<String, String>{
           'name': riderName,
           'type': typeLabel,
           'time': _formatTimestamp(
             row['created_at']?.toString() ?? row['start_date']?.toString(),
           ),
           'amount': amountVal.toStringAsFixed(2),
-        };
-      }).toList();
+        });
+      }
 
       incomeHistory.value = parsed;
       currentBalance.value = totalRideValue;
