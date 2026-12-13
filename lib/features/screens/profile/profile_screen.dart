@@ -329,12 +329,12 @@ class ProfileScreen extends StatelessWidget {
                       title: "Security & Privacy",
                       onTap: () => Get.to(() => const SecurityScreen()),
                     ),
-                    const Divider(height: 1, indent: 56),
-                    _buildSettingsTile(
-                      icon: Icons.payment,
-                      title: "Payment Methods",
-                      onTap: () => Get.to(() => const PaymentMethodsScreen()),
-                    ),
+                    // const Divider(height: 1, indent: 56),
+                    // _buildSettingsTile(
+                    //   icon: Icons.payment,
+                    //   title: "Payment Methods",
+                    //   onTap: () => Get.to(() => const PaymentMethodsScreen()),
+                    // ),
                     const Divider(height: 1, indent: 56),
                     _buildSettingsTile(
                       icon: Icons.support_agent,
